@@ -1,0 +1,239 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: nowahspov private static portfolio and booking inquiries
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Parameters:
+  RuntimePermissionsBoundaryArn:
+    Type: String
+    Description: Pre-created permissions boundary limiting the two Lambda execution roles; see infra/iam/README.md.
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:policy/nowahspov-runtime-boundary'
+  WebsiteOrigin:
+    Type: String
+    Default: ''
+    Description: Optional custom HTTPS origin without trailing slash. Empty uses the CloudFront URL automatically.
+    AllowedPattern: '^$|https://[^/\s]+'
+  TurnstileSecretParameter:
+    Type: String
+    Description: Fully qualified SSM SecureString parameter name including the leading slash; use /nowahspov/turnstile with the default AWS SSM encryption key.
+    AllowedPattern: '^/[a-zA-Z0-9_./-]+$'
+  SenderEmail:
+    Type: String
+    Description: SES-verified sender email in this deployment region
+  NotificationEmail:
+    Type: String
+    Default: nowahspov@gmail.com
+    Description: Your receiving email; verify it too if SES is in sandbox
+Conditions:
+  HasWebsiteOrigin: !Not [!Equals [!Ref WebsiteOrigin, '']]
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 128
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+  OriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-s3'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-headers'
+        SecurityHeadersConfig:
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, Override: true }
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self' https://*.execute-api.${AWS::Region}.amazonaws.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        Origins:
+          - Id: website
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !Ref OriginAccess
+            S3OriginConfig: { OriginAccessIdentity: '' }
+        DefaultCacheBehavior:
+          TargetOriginId: website
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+        ViewerCertificate: { CloudFrontDefaultCertificate: true }
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub '${SiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource: [!GetAtt SiteBucket.Arn, !Sub '${SiteBucket.Arn}/*']
+            Condition:
+              Bool: { aws:SecureTransport: false }
+  Inquiries:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      StreamSpecification: { StreamViewType: NEW_IMAGE }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+      SSESpecification: { SSEEnabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+  BookingApi:
+    Type: AWS::Serverless::HttpApi
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Keep booking on AWS while Cloudflare Pages serves the portfolio.
+        must: Preserve the WebsiteOrigin reference in API CORS during local SAM expansion.
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !If [HasWebsiteOrigin, !Ref WebsiteOrigin, !Sub 'https://${Distribution.DomainName}']
+        AllowMethods: [POST]
+        AllowHeaders: [Content-Type]
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+  BookingFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Limit execution-role privileges independently of deployment permissions. Uses unreserved concurrency because this account has only 10 concurrent executions.
+        must: Keep the pre-created boundary attached; see infra/iam/README.md.
+    Properties:
+      PermissionsBoundary: !Ref RuntimePermissionsBoundaryArn
+      CodeUri: ../backend/
+      Handler: booking.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Inquiries
+          TURNSTILE_SECRET_PARAMETER: !Ref TurnstileSecretParameter
+          WEBSITE_ORIGIN:
+            !If [HasWebsiteOrigin, !Ref WebsiteOrigin, !Sub 'https://${Distribution.DomainName}']
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt Inquiries.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TurnstileSecretParameter}'
+      Events:
+        Submit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BookingApi
+            Path: /bookings
+            Method: POST
+  FailedNotifications:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  NotifyFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Limit execution-role privileges independently of deployment permissions. Uses unreserved concurrency because this account has only 10 concurrent executions.
+        must: Keep the pre-created boundary attached; see infra/iam/README.md.
+    Properties:
+      PermissionsBoundary: !Ref RuntimePermissionsBoundaryArn
+      CodeUri: ../backend/
+      Handler: notify.handler
+      Environment:
+        Variables:
+          SENDER_EMAIL: !Ref SenderEmail
+          NOTIFICATION_EMAIL: !Ref NotificationEmail
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*'
+              Condition:
+                StringEquals: { ses:FromAddress: !Ref SenderEmail }
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt FailedNotifications.Arn
+      Events:
+        NewInquiry:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt Inquiries.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 1
+            MaximumRetryAttempts: 3
+            MaximumRecordAgeInSeconds: 86400
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt FailedNotifications.Arn
+  FailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Booking notification delivery needs attention; inspect the failure queue and saved inquiries.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt FailedNotifications.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+Outputs:
+  WebsiteUrl: { Value: !Sub 'https://${Distribution.DomainName}' }
+  SiteBucket: { Value: !Ref SiteBucket }
+  DistributionId: { Value: !Ref Distribution }
+  BookingApiUrl:
+    { Value: !Sub 'https://${BookingApi}.execute-api.${AWS::Region}.amazonaws.com/bookings' }
+  InquiryTable: { Value: !Ref Inquiries }
+  FailedNotificationQueue: { Value: !Ref FailedNotifications }

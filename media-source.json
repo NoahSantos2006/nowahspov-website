@@ -1,0 +1,11 @@
+{
+  "bucket": "nowahspov-sitebucket-originals-586481704063",
+  "region": "us-west-2",
+  "prefix": "originals",
+  "profile": "nowahspov-deployer",
+  "folders": {
+    "photos": "photos",
+    "hero": "videos/hero",
+    "homeMovies": "videos/home-movies"
+  }
+}

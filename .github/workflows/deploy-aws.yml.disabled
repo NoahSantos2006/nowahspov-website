@@ -1,0 +1,76 @@
+name: Check and deploy
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm run check && npm run build
+      - run: pip install boto3 pyyaml
+      - run: python -m unittest discover -s backend -p 'test_*.py'
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: aws-actions/setup-sam@v2
+      - run: python -m pip install aws-sam-translator==1.118.0
+      - run: sam build --template-file infra/template.yaml
+      - name: Deploy infrastructure
+        env:
+          STACK_NAME: ${{ vars.STACK_NAME }}
+          WEBSITE_ORIGIN: ${{ vars.WEBSITE_ORIGIN }}
+          TURNSTILE_PARAMETER: ${{ vars.TURNSTILE_SECRET_PARAMETER }}
+          SENDER_EMAIL: ${{ vars.SENDER_EMAIL }}
+          NOTIFICATION_EMAIL: ${{ vars.NOTIFICATION_EMAIL }}
+          RUNTIME_BOUNDARY_ARN: ${{ vars.RUNTIME_BOUNDARY_ARN }}
+          SAM_ARTIFACT_BUCKET: ${{ vars.SAM_ARTIFACT_BUCKET }}
+        run: |
+          sam package --template-file .aws-sam/build/template.yaml --s3-bucket "$SAM_ARTIFACT_BUCKET" --s3-prefix "$STACK_NAME" --output-template-file .aws-sam/packaged.yaml
+          python scripts/expand-sam.py .aws-sam/packaged.yaml .aws-sam/expanded.json
+          aws cloudformation deploy --template-file .aws-sam/expanded.json --stack-name "$STACK_NAME" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "WebsiteOrigin=$WEBSITE_ORIGIN" "TurnstileSecretParameter=$TURNSTILE_PARAMETER" "SenderEmail=$SENDER_EMAIL" "NotificationEmail=$NOTIFICATION_EMAIL" "RuntimePermissionsBoundaryArn=$RUNTIME_BOUNDARY_ARN"
+      - name: Configure and upload portfolio
+        env:
+          STACK_NAME: ${{ vars.STACK_NAME }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: |
+          aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].Outputs' --output json > /tmp/site-outputs.json
+          node scripts/configure.mjs /tmp/site-outputs.json
+          npm run build
+          BUCKET=$(node -p "JSON.parse(require('fs').readFileSync('/tmp/site-outputs.json')).find(x=>x.OutputKey==='SiteBucket').OutputValue")
+          DISTRIBUTION=$(node -p "JSON.parse(require('fs').readFileSync('/tmp/site-outputs.json')).find(x=>x.OutputKey==='DistributionId').OutputValue")
+          aws s3 cp dist/ "s3://$BUCKET/" --recursive --exclude index.html --cache-control 'public,max-age=0,must-revalidate'
+          aws s3 sync dist/assets/optimized/ "s3://$BUCKET/assets/optimized/" --delete --cache-control 'public,max-age=0,must-revalidate'
+          aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control 'public,max-age=0,must-revalidate'
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths '/' '/index.html' '/config.json' '/app.js' '/styles.css' '/assets/gallery.js' '/assets/optimized/*'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-${{ github.sha }}
+          path: dist/
+          retention-days: 30

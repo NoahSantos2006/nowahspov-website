@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Generated website output and deployment caches
+/dist/
+/dist-cloudflare/
+/.aws-sam/
+/.wrangler/
+/.video-cache/
+/assets/videos.js
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Private environment and local deployment settings
+.env
+.env.*
+!.env.example
+!.env.*.example
+/deploy.local.json
+/samconfig.toml
+/.aws/
+
+# Camera originals stay local; keep optimized images in assets/optimized tracked.
+/assets/photos/**
+!/assets/photos/**/
+!/assets/photos/**/.gitkeep
+/assets/videos/**
+!/assets/videos/**/
+!/assets/videos/**/.gitkeep
+
+# Preserved local history, design backups, and migration snapshots
+/.consolidated-from-documents/
+/.design-backups/
+/.hosting-migration/
+
+# Local logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Downloaded private S3 originals (recreated before each build)
+/.s3-media-cache/

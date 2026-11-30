@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadMappingDeploymentState",
+      "Effect": "Allow",
+      "Action": "lambda:GetEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-west-2"
+        }
+      }
+    },
+    {
+      "Sid": "ManageHttpApiStages",
+      "Effect": "Allow",
+      "Action": "apigateway:*",
+      "Resource": [
+        "arn:aws:apigateway:us-west-2::/apis/*/stages",
+        "arn:aws:apigateway:us-west-2::/apis/*/stages/*"
+      ]
+    },
+    {
+      "Sid": "RemoveFailedProjectStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:DeleteStack",
+      "Resource": "arn:aws:cloudformation:us-west-2:586481704063:stack/nowahspov/*"
+    }
+  ]
+}

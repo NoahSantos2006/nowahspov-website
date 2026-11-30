@@ -1,0 +1,64 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProjectFunctionLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": ["arn:aws:logs:us-west-2:586481704063:log-group:/aws/lambda/nowahspov-*"]
+    },
+    {
+      "Sid": "SaveInquiries",
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem"],
+      "Resource": ["arn:aws:dynamodb:us-west-2:586481704063:table/nowahspov-Inquiries-*"]
+    },
+    {
+      "Sid": "ReadInquiryStream",
+      "Effect": "Allow",
+      "Action": ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator"],
+      "Resource": ["arn:aws:dynamodb:us-west-2:586481704063:table/nowahspov-Inquiries-*/stream/*"]
+    },
+    {
+      "Sid": "DiscoverStreams",
+      "Effect": "Allow",
+      "Action": ["dynamodb:ListStreams"],
+      "Resource": ["*"]
+    },
+    {
+      "Sid": "ReadTurnstileSecret",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter"],
+      "Resource": ["arn:aws:ssm:us-west-2:586481704063:parameter/nowahspov/turnstile"]
+    },
+    {
+      "Sid": "SendBookingNotifications",
+      "Effect": "Allow",
+      "Action": ["ses:SendEmail"],
+      "Resource": ["arn:aws:ses:us-west-2:586481704063:identity/nowahspov@gmail.com"],
+      "Condition": {
+        "StringEquals": {
+          "ses:FromAddress": "nowahspov@gmail.com"
+        }
+      }
+    },
+    {
+      "Sid": "RecordFailedNotifications",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage"],
+      "Resource": ["arn:aws:sqs:us-west-2:586481704063:nowahspov-FailedNotifications-*"]
+    },
+    {
+      "Sid": "DecryptOnlyTurnstileParameter",
+      "Effect": "Allow",
+      "Action": ["kms:Decrypt"],
+      "Resource": ["arn:aws:kms:us-west-2:586481704063:key/*"],
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ssm.us-west-2.amazonaws.com",
+          "kms:EncryptionContext:PARAMETER_ARN": "arn:aws:ssm:us-west-2:586481704063:parameter/nowahspov/turnstile"
+        }
+      }
+    }
+  ]
+}

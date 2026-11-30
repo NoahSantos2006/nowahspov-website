@@ -1,0 +1,10 @@
+{
+  "projectName": "nowahspov",
+  "accountId": "5c97ea6908789b8112f029dff2cfdf8d",
+  "productionUrl": "https://nowahspov.pages.dev",
+  "mediaOrigin": "https://d13lw0gwk85bdl.cloudfront.net",
+  "mediaBucket": "nowahspov-sitebucket-xsdmwc97k4tk",
+  "mediaDistributionId": "E7W9MC4AQAUA5",
+  "awsRegion": "us-west-2",
+  "awsProfile": "nowahspov-deployer"
+}

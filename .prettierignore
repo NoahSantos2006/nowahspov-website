@@ -1,0 +1,15 @@
+node_modules/
+package-lock.json
+.consolidated-from-documents/
+.hosting-migration/
+.aws-sam/
+.video-cache/
+.wrangler/
+dist/
+dist-cloudflare/
+**/__pycache__/
+# Media and generated manifests are maintained by the build.
+assets/*
+!assets/README.md
+
+.s3-media-cache/

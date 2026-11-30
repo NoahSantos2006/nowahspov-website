@@ -1,0 +1,331 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployOnlyWebsiteStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:ExecuteChangeSet",
+        "cloudformation:DeleteChangeSet",
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeEvents",
+        "cloudformation:DescribeStackResources",
+        "cloudformation:GetTemplate",
+        "cloudformation:ListStackResources"
+      ],
+      "Resource": ["arn:aws:cloudformation:us-west-2:586481704063:stack/nowahspov/*"]
+    },
+    {
+      "Sid": "ValidateTemplate",
+      "Effect": "Allow",
+      "Action": ["cloudformation:ValidateTemplate", "cloudformation:GetTemplateSummary"],
+      "Resource": ["*"]
+    },
+    {
+      "Sid": "ProjectBucketConfiguration",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:GetBucketLocation",
+        "s3:ListBucket",
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketOwnershipControls",
+        "s3:PutBucketOwnershipControls",
+        "s3:GetBucketVersioning",
+        "s3:PutBucketVersioning",
+        "s3:GetEncryptionConfiguration",
+        "s3:PutEncryptionConfiguration",
+        "s3:GetBucketTagging",
+        "s3:PutBucketTagging",
+        "s3:GetBucketAcl"
+      ],
+      "Resource": [
+        "arn:aws:s3:::nowahspov-sitebucket-*",
+        "arn:aws:s3:::nowahspov-deploy-artifacts-586481704063-us-west-2"
+      ]
+    },
+    {
+      "Sid": "ProjectBucketReads",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketCORS",
+        "s3:GetBucketLogging",
+        "s3:GetBucketNotification",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketWebsite",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucketMultipartUploads"
+      ],
+      "Resource": [
+        "arn:aws:s3:::nowahspov-sitebucket-*",
+        "arn:aws:s3:::nowahspov-deploy-artifacts-586481704063-us-west-2"
+      ]
+    },
+    {
+      "Sid": "WebsiteUploads",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": [
+        "arn:aws:s3:::nowahspov-sitebucket-*/*",
+        "arn:aws:s3:::nowahspov-deploy-artifacts-586481704063-us-west-2/*"
+      ]
+    },
+    {
+      "Sid": "CreateDistributionAndPrivateOrigin",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateResponseHeadersPolicy"
+      ],
+      "Resource": ["*"]
+    },
+    {
+      "Sid": "ManageAccountDistribution",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:CreateInvalidation",
+        "cloudfront:GetInvalidation",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": ["arn:aws:cloudfront::586481704063:distribution/*"]
+    },
+    {
+      "Sid": "ManagePrivateOrigin",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetOriginAccessControlConfig",
+        "cloudfront:UpdateOriginAccessControl",
+        "cloudfront:DeleteOriginAccessControl"
+      ],
+      "Resource": ["arn:aws:cloudfront::586481704063:origin-access-control/*"]
+    },
+    {
+      "Sid": "ManageSecurityHeaders",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy"
+      ],
+      "Resource": ["arn:aws:cloudfront::586481704063:response-headers-policy/*"]
+    },
+    {
+      "Sid": "ManageBookingTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:UpdateTable",
+        "dynamodb:DeleteTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:UpdateContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:UpdateTimeToLive",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "dynamodb:UntagResource",
+        "dynamodb:GetResourcePolicy"
+      ],
+      "Resource": ["arn:aws:dynamodb:us-west-2:586481704063:table/nowahspov-Inquiries-*"]
+    },
+    {
+      "Sid": "ManageFailedNotificationQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:CreateQueue",
+        "sqs:DeleteQueue",
+        "sqs:GetQueueAttributes",
+        "sqs:GetQueueUrl",
+        "sqs:ListQueueTags",
+        "sqs:SetQueueAttributes",
+        "sqs:TagQueue",
+        "sqs:UntagQueue"
+      ],
+      "Resource": ["arn:aws:sqs:us-west-2:586481704063:nowahspov-FailedNotifications-*"]
+    },
+    {
+      "Sid": "ManageBookingFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:DeleteFunction",
+        "lambda:PutFunctionConcurrency",
+        "lambda:DeleteFunctionConcurrency",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:ListTags",
+        "lambda:TagResource",
+        "lambda:UntagResource",
+        "lambda:AddPermission",
+        "lambda:GetPolicy",
+        "lambda:RemovePermission"
+      ],
+      "Resource": [
+        "arn:aws:lambda:us-west-2:586481704063:function:nowahspov-BookingFunction-*",
+        "arn:aws:lambda:us-west-2:586481704063:function:nowahspov-NotifyFunction-*"
+      ]
+    },
+    {
+      "Sid": "CreateProjectStreamMapping",
+      "Effect": "Allow",
+      "Action": ["lambda:CreateEventSourceMapping"],
+      "Resource": ["*"],
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-west-2:586481704063:function:nowahspov-NotifyFunction-*"
+        }
+      }
+    },
+    {
+      "Sid": "ManageProjectStreamMapping",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetEventSourceMapping",
+        "lambda:UpdateEventSourceMapping",
+        "lambda:DeleteEventSourceMapping"
+      ],
+      "Resource": ["arn:aws:lambda:us-west-2:586481704063:event-source-mapping:*"],
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-west-2:586481704063:function:nowahspov-NotifyFunction-*"
+        }
+      }
+    },
+    {
+      "Sid": "StreamMappingTags",
+      "Effect": "Allow",
+      "Action": ["lambda:ListTags", "lambda:TagResource", "lambda:UntagResource"],
+      "Resource": ["arn:aws:lambda:us-west-2:586481704063:event-source-mapping:*"]
+    },
+    {
+      "Sid": "ManageRegionalHttpApi",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:POST",
+        "apigateway:PUT",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:us-west-2::/apis",
+        "arn:aws:apigateway:us-west-2::/apis/*",
+        "arn:aws:apigateway:us-west-2::/tags/*"
+      ]
+    },
+    {
+      "Sid": "ManageNotificationFailureAlarm",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:ListTagsForResource",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource"
+      ],
+      "Resource": ["arn:aws:cloudwatch:us-west-2:586481704063:alarm:nowahspov-FailureAlarm-*"]
+    },
+    {
+      "Sid": "CreateBoundedLambdaRoles",
+      "Effect": "Allow",
+      "Action": ["iam:CreateRole", "iam:PutRolePermissionsBoundary"],
+      "Resource": [
+        "arn:aws:iam::586481704063:role/nowahspov-BookingFunctionRole-*",
+        "arn:aws:iam::586481704063:role/nowahspov-NotifyFunctionRole-*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::586481704063:policy/nowahspov-runtime-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyLambdaRolePolicies",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:DeleteRole",
+        "iam:GetRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::586481704063:role/nowahspov-BookingFunctionRole-*",
+        "arn:aws:iam::586481704063:role/nowahspov-NotifyFunctionRole-*"
+      ]
+    },
+    {
+      "Sid": "AttachLambdaServicePolicies",
+      "Effect": "Allow",
+      "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": [
+        "arn:aws:iam::586481704063:role/nowahspov-BookingFunctionRole-*",
+        "arn:aws:iam::586481704063:role/nowahspov-NotifyFunctionRole-*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaDynamoDBExecutionRole"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "PassOnlyBoundedLambdaRoles",
+      "Effect": "Allow",
+      "Action": ["iam:PassRole"],
+      "Resource": [
+        "arn:aws:iam::586481704063:role/nowahspov-BookingFunctionRole-*",
+        "arn:aws:iam::586481704063:role/nowahspov-NotifyFunctionRole-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ManageTurnstileSecret",
+      "Effect": "Allow",
+      "Action": ["ssm:PutParameter", "ssm:GetParameter"],
+      "Resource": ["arn:aws:ssm:us-west-2:586481704063:parameter/nowahspov/turnstile"]
+    }
+  ]
+}
